@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relight Any Shot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet night-time lighting desk; the picture does the talking.
+   IDEA: a film gaffer's board: the frame in front, lamps you drop onto it.
+   PICTURE: the live relit frame itself, large, with draggable lamp handles.
+   COLOUR and TYPE: one night palette in both themes: soot ground, tungsten #ffb04a accent; Archivo titles, Inter text.
+   LAYOUT: modest title, then frame (left) and lamp board (right); stacks under 900px. */
+:root{color-scheme:dark;--bg:#0e0e11;--panel:#17171c;--line:#2a2a31;--ink:#ecebe7;--mut:#a09e96;--acc:#ffb04a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:20px;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;padding-bottom:16px}
+.top p{color:var(--mut);max-width:62ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:0 max(4vw,16px) 28px;max-width:1500px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+button,.btn{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:#4a4a52}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);color:#1a1208;border-color:var(--acc)}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#wrap{position:relative;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;touch-action:none;max-height:72vh;margin-inline:auto}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#handles,#tags{position:absolute;inset:0;pointer-events:none}
+.h{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid #fff8;pointer-events:auto;cursor:grab;box-shadow:0 0 0 1px #0008,0 2px 8px #0009;touch-action:none}
+.h.sel{border-color:#fff;box-shadow:0 0 0 3px var(--acc),0 2px 8px #0009}
+.h.dir{border-style:dashed}
+.h span{position:absolute;left:50%;top:32px;transform:translateX(-50%);font:600 12px Inter;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}
+.tag{position:absolute;font:600 13px Inter;background:#000a;color:#fff;padding:3px 8px;border-radius:5px}
+#hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#fffc;text-shadow:0 1px 3px #000;pointer-events:none;max-width:calc(100% - 24px)}
+.src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.src small{color:var(--mut);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;align-self:start;display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.row button{min-height:36px;padding:0 10px;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+#list{display:grid;gap:8px}
+.card{border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:6px;background:#111115}
+.card.sel{border-color:var(--acc)}
+.card header{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.card header button{margin-left:auto;min-height:32px;padding:0 9px;font-size:13px}
+.card input[type=color]{width:32px;height:28px;border:0;padding:0;background:none;cursor:pointer}
+.sl{display:grid;grid-template-columns:7.2em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.empty{color:var(--mut);font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.how{border-top:1px solid var(--line);max-width:1500px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:18px}
+.steps p,.note{color:var(--mut);max-width:62ch}
+.note{margin-top:22px;font-size:15px}
+.note a{color:var(--acc)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top p{font-size:15px}.h span{display:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Relight any shot</h1>
+  <p>The frame is split once into layers: surface colour, which way each surface faces, and how far away it is. Every lamp below is then drawn onto those layers live, the way a game engine lights a scene. No frame is regenerated.</p>
+</header>
+
+<main class="stage">
+  <section>
+    <div class="tabs" id="tabs" role="group" aria-label="View"></div>
+    <div id="wrap">
+      <canvas id="c"></canvas>
+      <div id="tags"></div>
+      <div id="handles"></div>
+      <div id="hint">Drag a lamp, or click the picture to move the selected one.</div>
+    </div>
+    <div class="src">
+      <button id="demo" aria-pressed="true">Demo courtyard</button>
+      <label class="btn">Use your photo or video<input id="file" type="file" accept="image/*,video/*"></label>
+      <label class="btn" id="dbtn" hidden>Add a depth map<input id="dfile" type="file" accept="image/*,video/*"></label>
+      <label class="chk" id="invw" hidden><input type="checkbox" id="inv"> Depth map is dark where near</label>
+      <small id="srcnote">Demo layers are exact, rendered from a 3D scene that keeps moving like footage.</small>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div>
+      <h2>Lighting setups</h2>
+      <div class="row" id="presets"></div>
+    </div>
+    <div>
+      <h2>Add a lamp</h2>
+      <div class="row" id="adds"></div>
+    </div>
+    <div>
+      <h2>Lamps in the shot</h2>
+      <div id="list"></div>
+    </div>
+    <div>
+      <h2>Scene</h2>
+      <div style="display:grid;gap:4px">
+        <label class="sl">Original light<input type="range" id="orig" min="0" max="1" step="0.01"><output></output></label>
+        <label class="sl">Fill light<input type="range" id="fill" min="0" max="0.6" step="0.01"><output></output></label>
+        <label class="sl">Time of day<input type="range" id="tod" min="5.5" max="20.5" step="0.05"><output></output></label>
+        <label class="sl">Exposure<input type="range" id="exp" min="0.3" max="3" step="0.01"><output></output></label>
+        <label class="sl">Glow<input type="range" id="haze" min="0" max="2" step="0.01"><output></output></label>
+        <label class="sl up">Remove baked light<input type="range" id="delight" min="0" max="1" step="0.01"><output></output></label>
+        <label class="sl up">Surface detail<input type="range" id="bump" min="0" max="4" step="0.05"><output></output></label>
+        <label class="chk"><input type="checkbox" id="shadows" checked> Cast shadows from the depth layer</label>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="band how">
+  <h2 style="font-size:28px">How the trick works</h2>
+  <div class="steps">
+    <div><h3>1. Split the shot once</h3><p>A network estimates, per pixel and per frame, the base colour with lighting removed, the surface direction and the depth. Press <b>Layers</b> above to see them. This is the only expensive step, and it runs once per clip.</p></div>
+    <div><h3>2. Light the layers live</h3><p>A shader rebuilds each pixel's 3D position from depth, then adds every lamp: brightness falls off with distance, diffuse shading from the surface direction, a highlight from roughness, and a shadow found by stepping through the depth layer towards the lamp.</p></div>
+    <div><h3>3. Animate the lamps, not the video</h3><p>Candles, fire, neon and lightning are just lamps whose brightness, colour and position change every frame. The footage underneath never changes, which is why adding or removing one is instant.</p></div>
+  </div>
+  <p class="note">With your own footage this page only guesses the layers: depth from where things sit in the frame, baked light from a heavy blur. It is enough to feel the idea, not to ship. For real results, run a depth model such as <a href="https://github.com/DepthAnything/Video-Depth-Anything">Video Depth Anything</a> on the clip, save its output as a greyscale video or image (bright = near), and load it with <b>Add a depth map</b>. Production tools such as NVIDIA DiffusionRenderer or Beeble SwitchLight also estimate albedo, normals and roughness with networks.</p>
+</section>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const wrap = $('#wrap'), cv = $('#c'), hint = $('#hint');
+const gl = cv.getContext('webgl2', {antialias:false});
+if (!gl) { hint.textContent = 'This browser has no WebGL 2, so the demo cannot run here.'; throw 0; }
+
+const VS = `#version 300 es
+in vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
+
+const COMMON = `#version 300 es
+precision highp float;
+in vec2 uv;
+#define NEAR .5
+#define FAR 40.
+uniform float uAsp,uTan;
+vec3 viewPos(vec2 q,float z){vec2 n=q*2.-1.;return vec3(n.x*uAsp*uTan*z,n.y*uTan*z,z);}
+vec2 proj(vec3 P){return vec2(P.x/(P.z*uAsp*uTan),P.y/(P.z*uTan))*.5+.5;}
+vec2 packZ(float z){float d=clamp((z-NEAR)/(FAR-NEAR),0.,.9999)*255.;return vec2(floor(d)/255.,fract(d));}
+float unz(vec4 d){return mix(NEAR,FAR,d.r+d.g/255.);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+layout(location=0) out vec4 oA;
+layout(location=1) out vec4 oN;
+layout(location=2) out vec4 oD;
+layout(location=3) out vec4 oS;
+`;
+
+/* Demo: a small courtyard ray-marched straight into the four layers (exact G-buffer). */
+const FS_DEMO = COMMON + `
+uniform float uT;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float sdTorus(vec3 p,vec2 t){return length(vec2(length(p.xz)-t.x,p.y))-t.y;}
+float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
+vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
+vec2 map(vec3 p){
+  vec2 r=vec2(p.y,1.);
+  float bw=max(sdBox(p-vec3(0,2.6,9.8),vec3(6.,2.6,.3)),-sdBox(p-vec3(1.5,1.25,9.8),vec3(.75,1.25,.6)));
+  r=U(r,vec2(bw,2.));
+  r=U(r,vec2(sdBox(p-vec3(0,2.,13.5),vec3(6.,2.,.2)),10.));
+  r=U(r,vec2(sdBox(p-vec3(-4.8,2.2,4.5),vec3(.3,2.2,5.6)),2.));
+  r=U(r,vec2(sdBox(p-vec3(4.8,1.7,4.5),vec3(.3,1.7,5.6)),3.));
+  r=U(r,vec2(sdBox(p-vec3(-2.4,1.7,6.2),vec3(.26,1.7,.26))-.03,4.));
+  r=U(r,vec2(sdBox(p-vec3(2.5,1.7,7.2),vec3(.26,1.7,.26))-.03,4.));
+  r=U(r,vec2(sdBox(p-vec3(.6,.45,4.6),vec3(.38,.45,.38))-.03,8.));
+  vec3 s=p-vec3(.6,1.5,4.6);s.xz*=rot(uT*.5);s.xy*=rot(.9);
+  r=U(r,vec2(sdTorus(s,vec2(.42,.11)),5.));
+  vec3 b=p-vec3(-4.47,2.7,6.5);b.x-=(1.1-b.y)*.06*sin(b.y*2.5-uT*1.8+b.z*3.);
+  r=U(r,vec2(sdBox(b,vec3(.025,1.1,.55))*.7,6.));
+  vec3 l=p-vec3(-.9,.12,3.);
+  r=U(r,vec2(sdCap(l,vec3(-.4,0,-.15),vec3(.4,.05,.15),.09),7.));
+  r=U(r,vec2(sdCap(l,vec3(-.3,0,.25),vec3(.35,.12,-.2),.08),7.));
+  float sec=6.2831853/9.,ai=floor(atan(l.z,l.x)/sec+.5)*sec;
+  vec3 st=l-vec3(cos(ai)*.6,-.06,sin(ai)*.6);
+  r=U(r,vec2((length(st/vec3(.13,.09,.13))-1.)*.08,7.));
+  r=U(r,vec2((length(p-vec3(-2.7,.15,3.6))-.55+.04*sin(p.x*9.)*sin(p.z*7.))*.8,7.));
+  r=U(r,vec2(sdBox(p-vec3(2.9,.42,4.2),vec3(.85,.05,.28)),9.));
+  r=U(r,vec2(sdBox(vec3(abs(p.x-2.9)-.65,p.y-.2,p.z-4.2),vec3(.05,.2,.24)),9.));
+  return r;
+}
+vec4 albedo(float m,vec3 p,vec3 n){
+  if(m<1.5){vec2 g=p.xz*1.25,f=fract(g);float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+    vec3 c=mix(vec3(.30,.29,.27),vec3(.46,.43,.39),hash(floor(g)))*(.8+.35*vnoise(p.xz*6.));
+    return vec4(mix(vec3(.1),c,smoothstep(.015,.04,e)),.85);}
+  if(m<2.5){vec2 bp=vec2((abs(n.x)>.5?p.z:p.x)*2.2,p.y*4.4);bp.x+=mod(floor(bp.y),2.)*.5;vec2 f=fract(bp);
+    float e=min(min(f.x,1.-f.x)*.5,min(f.y,1.-f.y));
+    vec3 c=mix(vec3(.52,.40,.29),vec3(.68,.53,.38),hash(floor(bp)))*(.8+.35*vnoise(p.xy*5.+p.z*3.));
+    return vec4(mix(vec3(.3,.28,.25),c,smoothstep(.02,.05,e)),.9);}
+  if(m<3.5)return vec4(vec3(.70,.66,.60)*(.88+.18*vnoise(p.yz*3.)),.8);
+  if(m<4.5)return vec4(vec3(.45,.43,.41)*(.85+.2*vnoise(p.xy*8.+p.z)),.7);
+  if(m<5.5)return vec4(.78,.44,.2,.22);
+  if(m<6.5)return vec4(.52,.06,.08,.95);
+  if(m<7.5)return vec4(vec3(.24,.2,.17)*(.75+.45*vnoise(p.xz*10.+p.y*4.)),.9);
+  if(m<8.5)return vec4(.82,.80,.76,.35);
+  if(m<9.5)return vec4(vec3(.36,.22,.12)*(.85+.25*sin(p.x*40.+vnoise(p.xz*4.)*6.)),.6);
+  return vec4(.16,.14,.12,.9);
+}
+void main(){
+  vec3 ro=vec3(0,1.55,-.8),F=normalize(vec3(.1,1.1,6.)-ro),R=normalize(cross(vec3(0,1,0),F)),Up=cross(F,R);
+  vec2 n=uv*2.-1.;
+  vec3 rd=normalize(F+n.x*uAsp*uTan*R+n.y*uTan*Up);
+  float t=.1;vec2 h=vec2(1);bool hit=false;
+  for(int i=0;i<140;i++){h=map(ro+rd*t);if(h.x<.0008*t){hit=true;break;}t+=h.x;if(t>32.)break;}
+  if(!hit){
+    vec3 sky=mix(vec3(.30,.34,.44),vec3(.08,.10,.2),clamp(rd.y*2.,0.,1.));
+    oA=vec4(sqrt(sky),1);oN=vec4(.5,.5,0,1);oD=vec4(packZ(FAR),1,1);oS=vec4(sqrt(sky*1.1),1);return;
+  }
+  vec3 P=ro+rd*t;
+  vec2 e=vec2(.0012*max(t,1.),0);
+  vec3 N=normalize(vec3(map(P+e.xyy).x-map(P-e.xyy).x,map(P+e.yxy).x-map(P-e.yxy).x,map(P+e.yyx).x-map(P-e.yyx).x));
+  float ao=0.,sc=1.;
+  for(int i=0;i<5;i++){float hh=.02+.12*float(i);ao+=(hh-map(P+N*hh).x)*sc;sc*=.7;}
+  ao=clamp(1.-2.*ao,0.,1.);
+  vec4 a=albedo(h.y,P,N);
+  vec3 Ls=normalize(vec3(-.5,.8,-.3));float sh=1.,st=.05;
+  for(int i=0;i<36;i++){float d=map(P+N*.01+Ls*st).x;sh=min(sh,10.*d/st);st+=clamp(d,.03,.4);if(sh<.01||st>12.)break;}
+  sh=clamp(sh,0.,1.);
+  vec3 amb=vec3(.55,.6,.7)*(.5+.5*N.y)+vec3(.25,.22,.2)*(.5-.5*N.y)*.6;
+  vec3 shot=a.rgb*(amb*ao+vec3(1,.9,.8)*.75*max(dot(N,Ls),0.)*sh);
+  float z=t*dot(rd,F);
+  oA=vec4(sqrt(a.rgb),a.a);
+  oN=vec4(vec3(dot(N,R),dot(N,Up),dot(N,F))*.5+.5,ao);
+  oD=vec4(packZ(z),0,1);
+  oS=vec4(sqrt(clamp(shot,0.,1.)),1);
+}`;
+
+/* Your footage: a quick guess at the layers (real tools use a network here). */
+const FS_EST = COMMON + `
+uniform sampler2D uSrc,uDep;
+uniform float uHasDep,uInv,uDelight,uBump;
+uniform vec2 uTex;
+float lum(vec2 q,float lod){vec3 c=textureLod(uSrc,q,lod).rgb;return dot(c*c,vec3(.3,.59,.11));}
+float d01(vec2 q){
+  if(uHasDep>.5){float d=textureLod(uDep,q,.5).r;return uInv>.5?1.-d:d;}
+  float base=pow(clamp(1.-q.y,0.,1.),1.15);
+  return clamp(.08+.8*base+.25*(.35-lum(q,5.)),0.,1.);
+}
+float zAt(vec2 q){return 1./mix(1./14.,1./1.2,d01(q));}
+void main(){
+  vec3 src=texture(uSrc,uv).rgb,c=src*src;
+  float S=0.;for(int i=0;i<9;i++){vec2 o=(vec2(i%3,i/3)-1.)*uTex*24.;S+=lum(uv+o,5.)/9.;}
+  vec3 alb=clamp(mix(c,c/max(S,.02)*.22,uDelight),0.,1.);
+  float z=zAt(uv);
+  vec2 ex=vec2(uTex.x*2.,0),ey=vec2(0,uTex.y*2.);
+  vec3 dx=viewPos(uv+ex,zAt(uv+ex))-viewPos(uv-ex,zAt(uv-ex));
+  vec3 dy=viewPos(uv+ey,zAt(uv+ey))-viewPos(uv-ey,zAt(uv-ey));
+  vec3 N=normalize(cross(dy,dx));
+  vec2 g=vec2(lum(uv+ex,1.)-lum(uv-ex,1.),lum(uv+ey,1.)-lum(uv-ey,1.));
+  N=normalize(N+vec3(-g*uBump*6.,0));
+  oA=vec4(sqrt(alb),.6);
+  oN=vec4(N*.5+.5,1);
+  oD=vec4(packZ(z),0,1);
+  oS=vec4(src,1);
+}`;
+
+/* Deferred lighting: the only thing that runs when a lamp changes. */
+const FS_LIT = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+#define NEAR .5
+#define FAR 40.
+uniform float uAsp,uTan;
+uniform sampler2D uA,uN,uD,uS;
+uniform int uNL,uMode;
+uniform vec3 uLP[12],uLC[12];
+uniform float uLR[12],uLT[12],uLS[12];
+uniform float uOrig,uExp,uHaze,uShadow,uSplit;
+uniform vec3 uAmb,uSkyFlash;
+uniform vec2 uPx;
+vec3 viewPos(vec2 q,float z){vec2 n=q*2.-1.;return vec3(n.x*uAsp*uTan*z,n.y*uTan*z,z);}
+vec2 proj(vec3 P){return vec2(P.x/(P.z*uAsp*uTan),P.y/(P.z*uTan))*.5+.5;}
+float unz(vec4 d){return mix(NEAR,FAR,d.r+d.g/255.);}
+float shade(vec3 P,vec3 N,vec3 L,float dist,float j){
+  if(uShadow<.5)return 1.;
+  vec3 o=P+N*(.02+.01*P.z);float md=min(dist-.08,5.);
+  for(int k=0;k<22;k++){
+    float s=md*pow((float(k)+j)/22.,1.5);vec3 S=o+L*s;
+    if(S.z<NEAR)return 1.;
+    vec2 q=proj(S);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 1.;
+    vec4 dd=texture(uD,q);if(dd.b>.5)continue;
+    float dz=S.z-unz(dd);
+    if(dz>.015*S.z&&dz<.45+.04*S.z)return .07;
+  }
+  return 1.;
+}
+vec3 tone(vec3 c){c=max(c,0.);vec3 k=.8+.2*(1.-exp(-(c-.8)/.2));return mix(c,k,step(.8,c));}
+vec3 lit(vec2 q,out vec3 only){
+  vec4 a=texture(uA,q);vec3 alb=a.rgb*a.rgb;float rough=a.a;
+  vec4 nn=texture(uN,q);vec3 N=normalize(nn.rgb*2.-1.);float ao=nn.a;
+  vec4 dd=texture(uD,q);float z=unz(dd);vec3 P=viewPos(q,z);
+  vec3 shot=texture(uS,q).rgb;shot*=shot;
+  vec3 V=normalize(-P);only=vec3(0);
+  float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+  if(dd.b>.5)return shot*uOrig+alb*uAmb+uSkyFlash;
+  for(int i=0;i<12;i++){
+    if(i>=uNL)break;
+    vec3 L;float att,dist;
+    if(uLT[i]<.5){vec3 d=uLP[i]-P;dist=length(d);L=d/dist;
+      float w=clamp(1.-pow(dist/uLR[i],4.),0.,1.);att=w*w/(1.+dist*dist);}
+    else{L=normalize(uLP[i]);dist=8.;att=1.;}
+    float ndl=dot(N,L);if(ndl<=0.||att<=0.)continue;
+    vec3 H=normalize(L+V);
+    float sp=pow(max(dot(N,H),0.),mix(90.,6.,rough))*(1.-rough)*1.2;
+    only+=uLC[i]*att*ndl*shade(P,N,L,dist,j)*(alb+sp);
+  }
+  return shot*uOrig+alb*uAmb*ao+only;
+}
+vec3 glow(vec2 q){
+  vec3 g=vec3(0);
+  for(int i=0;i<12;i++){
+    if(i>=uNL)break;
+    if(uLT[i]>.5||uLP[i].z<NEAR)continue;
+    vec2 lq=proj(uLP[i]);vec2 d=(q-lq)*vec2(uAsp,1.);d.x*=uLS[i];
+    float r2=dot(d,d),vis=1.;
+    if(lq.x>0.&&lq.y>0.&&lq.x<1.&&lq.y<1.){vec4 dd=texture(uD,lq);if(dd.b<.5&&unz(dd)<uLP[i].z-.1)vis=.1;}
+    float sc=2.2/max(uLP[i].z,1.);
+    g+=uLC[i]*vis*uHaze*sc*(.00022/(r2+.00012*sc)+.012*exp(-sqrt(r2)*5./sc));
+  }
+  return g;
+}
+vec3 layer(int m,vec2 q){
+  vec4 dd=texture(uD,q);
+  if(m==2){vec3 s=texture(uS,q).rgb;return s*s;}
+  if(m==3){vec3 a=texture(uA,q).rgb;return a*a;}
+  if(m==4){vec3 n=texture(uN,q).rgb;return dd.b>.5?vec3(0):n*n;}
+  float z=unz(dd);float v=dd.b>.5?0.:clamp(1.-log(z)/log(16.),0.,1.);return vec3(v*v);
+}
+void main(){
+  vec3 only,c;
+  if(uMode==7){
+    vec2 q=fract(uv*2.);int m=uv.y>.5?(uv.x<.5?2:3):(uv.x<.5?4:5);
+    c=layer(m,q);
+    vec2 e=abs(uv-.5)/uPx;if(min(e.x,e.y)<2.)c=vec3(0);
+  }else if(uMode>=2&&uMode<=5){c=layer(uMode,uv);}
+  else{
+    c=lit(uv,only)+glow(uv);
+    if(uMode==6)c=only+glow(uv);
+    c=tone(c*uExp);
+    if(uMode==1){
+      if(uv.x<uSplit){vec3 s=texture(uS,uv).rgb;c=s*s;}
+      if(abs(uv.x-uSplit)<uPx.x*1.5)c=vec3(1);
+    }
+  }
+  o=vec4(sqrt(clamp(c,0.,1.)),1);
+}`;
+
+function compile(type, src){
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(fs){
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; return {p, u: n => (n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n)))};
+}
+let P;
+try { P = {demo: program(FS_DEMO), est: program(FS_EST), lit: program(FS_LIT)}; }
+catch (e) { hint.textContent = 'Shader error: ' + e.message; throw e; }
+
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+function tex(filter){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? gl.NEAREST : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+let W = 0, H = 0, gb = null;
+function alloc(w, h){
+  if (gb) { gb.tex.forEach(t => gl.deleteTexture(t)); gl.deleteFramebuffer(gb.fbo); }
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  const t = [0,1,2,3].map(i => {
+    const x = tex(gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0); return x;
+  });
+  gl.drawBuffers([0,1,2,3].map(i => gl.COLOR_ATTACHMENT0 + i));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gb = {fbo, tex: t};
+}
+
+/* ---------- source ---------- */
+const S = {kind:'demo', el:null, tex:tex(gl.LINEAR_MIPMAP_LINEAR), dep:tex(gl.LINEAR_MIPMAP_LINEAR), depEl:null, aspect:16/9, url:null, durl:null};
+function upload(t, el){
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+}
+const ready = el => el && (el.tagName === 'IMG' ? el.complete && el.naturalWidth : el.readyState >= 2);
+function loadMedia(file, cb){
+  const url = URL.createObjectURL(file);
+  if (file.type.startsWith('video')) {
+    const v = document.createElement('video');
+    Object.assign(v, {src:url, muted:true, loop:true, playsInline:true, crossOrigin:'anonymous'});
+    v.addEventListener('loadeddata', () => { cb(v, v.videoWidth / v.videoHeight, url); v.play().catch(() => {}); }, {once:true});
+    v.addEventListener('error', () => { $('#srcnote').textContent = 'That video could not be read here. Try an MP4 or WebM.'; }, {once:true});
+  } else {
+    const im = new Image();
+    im.onload = () => cb(im, im.naturalWidth / im.naturalHeight, url);
+    im.onerror = () => { $('#srcnote').textContent = 'That image could not be read here. Try a JPEG or PNG.'; };
+    im.src = url;
+  }
+}
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  loadMedia(f, (el, asp, url) => {
+    if (S.el && S.el.pause) S.el.pause();
+    if (S.url) URL.revokeObjectURL(S.url);
+    Object.assign(S, {kind:'upload', el, url, aspect:Math.min(2.4, Math.max(.5, asp)), depEl:null});
+    setSource(); applyPreset(1);
+  });
+  e.target.value = '';
+});
+$('#dfile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  loadMedia(f, (el, asp, url) => {
+    if (S.durl) URL.revokeObjectURL(S.durl);
+    S.depEl = el; S.durl = url;
+    if (S.el && S.el.tagName === 'VIDEO' && el.tagName === 'VIDEO') { el.currentTime = S.el.currentTime; }
+    $('#srcnote').textContent = 'Using your depth map. Surface directions are worked out from it.';
+    needResolve = true;
+  });
+  e.target.value = '';
+});
+$('#demo').addEventListener('click', () => {
+  if (S.el && S.el.pause) S.el.pause();
+  Object.assign(S, {kind:'demo', el:null, depEl:null, aspect:16/9}); setSource(); applyPreset(1);
+});
+function setSource(){
+  const up = S.kind === 'upload';
+  $('#demo').setAttribute('aria-pressed', String(!up));
+  $('#dbtn').hidden = !up; $('#invw').hidden = !up;
+  document.querySelectorAll('.up').forEach(x => x.hidden = !up);
+  $('#srcnote').textContent = up
+    ? 'Layers for your footage are a rough guess made in the browser. Add a depth map for a much better result.'
+    : 'Demo layers are exact, rendered from a 3D scene that keeps moving like footage.';
+  wrap.style.aspectRatio = String(S.aspect);
+  wrap.style.width = `min(100%, calc(72vh * ${S.aspect}))`;
+  needResolve = true; fit();
+}
+
+/* ---------- lamps ---------- */
+const TYPES = {
+  bulb:     {name:'Bulb',      color:'#ffd6a0', I:9,   reach:10, lift:.45},
+  candle:   {name:'Candle',    color:'#ffb35c', I:2.5, reach:4,  lift:.18},
+  fire:     {name:'Campfire',  color:'#ff7a2e', I:12,  reach:12, lift:.3},
+  neon:     {name:'Neon',      color:'#ff3fb4', I:7,   reach:7,  lift:.25, stretch:.25},
+  lightning:{name:'Lightning', color:'#c9d8ff', I:5,   dir:true},
+  moon:     {name:'Moonlight', color:'#9db2ff', I:.35, dir:true},
+  sun:      {name:'Sun',       color:'#ffe2b8', I:3,   dir:true},
+};
+let lights = [], sel = null, nid = 1, needResolve = true;
+const hex = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v * v);
+function addLight(type, u, v, extra){
+  if (lights.length >= 12) { hint.textContent = 'Twelve lamps is the limit for this demo.'; return; }
+  const T = TYPES[type];
+  const L = {id:nid++, type, u, v, color:T.color, I:T.I, reach:T.reach || 0, lift:T.lift || 0, dir:!!T.dir,
+    pos:[0,0,3], ph:Math.random() * 100, next:performance.now() / 1000 + 1.2, strike:-9, pat:[], drop:0, ...extra};
+  lights.push(L); sel = L.id; resolve(L); build();
+}
+function surfaceAt(u, v){
+  const x = Math.min(W - 1, Math.max(0, Math.floor(u * W))), y = Math.min(H - 1, Math.max(0, Math.floor(v * H)));
+  const px = new Uint8Array(4), pn = new Uint8Array(4);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, gb.fbo);
+  gl.readBuffer(gl.COLOR_ATTACHMENT2); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pn);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  const sky = px[2] > 127;
+  const z = sky ? 7 : .5 + 39.5 * (px[0] / 255 + px[1] / 65025);
+  const nx = u * 2 - 1, ny = v * 2 - 1;
+  const Pp = [nx * cam.asp * cam.tan * z, ny * cam.tan * z, z];
+  let N = sky ? [0,0,-1] : [pn[0] / 127.5 - 1, pn[1] / 127.5 - 1, pn[2] / 127.5 - 1];
+  const l = Math.hypot(...N) || 1; N = N.map(c => c / l);
+  return {P:Pp, N};
+}
+function resolve(L){
+  if (!gb || !W) return;
+  if (L.dir) { const v = [(L.u * 2 - 1) * cam.asp, L.v * 2 - 1, -.7]; const l = Math.hypot(...v); L.pos = v.map(c => c / l); return; }
+  const s = surfaceAt(L.u, L.v);
+  L.pos = s.P.map((c, i) => c + s.N[i] * L.lift);
+}
+
+/* Presets: positions as fractions of the frame, so they work on any footage. */
+function worldUV(w){
+  const ro = [0,1.55,-.8], t = [.1,1.1,6];
+  let F = t.map((c, i) => c - ro[i]); const fl = Math.hypot(...F); F = F.map(c => c / fl);
+  let R = [F[2], 0, -F[0]]; const rl = Math.hypot(...R); R = R.map(c => c / rl);
+  const Up = [F[1] * R[2] - F[2] * R[1], F[2] * R[0] - F[0] * R[2], F[0] * R[1] - F[1] * R[0]];
+  const d = w.map((c, i) => c - ro[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const z = dot(d, F);
+  return [dot(d, R) / (z * cam.asp * cam.tan) * .5 + .5, dot(d, Up) / (z * cam.tan) * .5 + .5];
+}
+const PRESETS = [
+  {name:'As shot', orig:1, fill:0, exp:1, haze:.8, demo:[], up:[]},
+  {name:'Campfire night', orig:.07, fill:.05, exp:1.1, haze:1,
+    demo:[['fire', [-.9,.3,3.0], {lift:.32}], ['candle', [.6,.95,4.4]], ['moon', null, {u:.15, v:.95}]],
+    up:[['fire', [.32,.18]], ['moon', [.15, .95]]]},
+  {name:'Golden hour', orig:.12, fill:.1, exp:1, haze:.6, tod:18.4,
+    demo:[['sun', null, {}]], up:[['sun', null, {}]]},
+  {name:'Storm', orig:.2, fill:.07, exp:1, haze:.9,
+    demo:[['lightning', null, {u:.3, v:.98}], ['bulb', [1.5,1.3,9.4], {color:'#ffc27a', I:6, lift:.6}]],
+    up:[['lightning', [.3, .98]]]},
+  {name:'Neon', orig:.06, fill:.03, exp:1.1, haze:1.2,
+    demo:[['neon', [4.45,2.3,5.2]], ['neon', [-4.45,1.6,7.6], {color:'#30d8ff'}], ['bulb', [1.5,1.3,9.4], {color:'#ff4b3a', I:5, lift:.6}]],
+    up:[['neon', [.82,.6]], ['neon', [.18,.55], {color:'#30d8ff'}]]},
+  {name:'Candlelit', orig:.04, fill:.02, exp:1.3, haze:1,
+    demo:[['candle', [.6,.95,4.4]], ['candle', [2.4,.5,4.1]], ['candle', [3.3,.5,4.1]], ['candle', [-2.7,.75,3.5]]],
+    up:[['candle', [.4,.3]], ['candle', [.6,.32]]]},
+];
+let presetIdx = 1;
+function applyPreset(i){
+  presetIdx = i; const p = PRESETS[i];
+  set('orig', p.orig); set('fill', p.fill); set('exp', p.exp); set('haze', p.haze);
+  if (p.tod) set('tod', p.tod);
+  $('#tod').dispatchEvent(new Event('input'));
+  lights = []; sel = null;
+  pendingPreset = p; needResolve = true; build();
+}
+let pendingPreset = null;
+function placePreset(p){
+  const list = S.kind === 'demo' ? p.demo : p.up;
+  for (const [type, at, extra = {}] of list) {
+    let u = extra.u, v = extra.v;
+    if (at) [u, v] = at.length === 3 ? worldUV(at) : at;
+    if (type === 'sun') [u, v] = sunUV(G('tod'));
+    addLight(type, u, v, extra);
+    if (type === 'sun') sunFollow();
+  }
+  document.querySelectorAll('#presets button').forEach((b, j) => b.setAttribute('aria-pressed', String(PRESETS[j] === p)));
+}
+
+/* ---------- UI ---------- */
+const VIEWS = ['Relit', 'Before / after', 'As shot', 'Albedo', 'Normals', 'Depth', 'Light only', 'Layers'];
+const VMAP = [0, 1, 2, 3, 4, 5, 6, 7];
+let mode = 0, split = .5;
+$('#tabs').innerHTML = VIEWS.map((v, i) => `<button data-m="${i}" aria-pressed="${i === 0}">${v}</button>`).join('');
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mode = VMAP[+b.dataset.m];
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  tags();
+});
+function tags(){
+  const T = {1:[['As shot','12px','12px'],['Relit','12px',null,'12px']],
+    7:[['As shot','10px','10px'],['Albedo: colour, light removed','10px','calc(50% + 10px)'],['Normals: surface direction','calc(50% + 10px)','10px'],['Depth: near is bright','calc(50% + 10px)','calc(50% + 10px)']]}[mode] || [];
+  $('#tags').innerHTML = T.map(([t, top, left, right]) => `<span class="tag" style="top:${top};${left ? 'left:' + left : 'right:' + right}">${t}</span>`).join('');
+  $('#handles').hidden = mode >= 2 && mode !== 6;
+  hint.textContent = mode === 1 ? 'Drag across the picture to move the divider.'
+    : mode >= 2 && mode !== 6 ? 'These are the layers the lighting is computed from.'
+    : 'Drag a lamp, or click the picture to move the selected one.';
+}
+$('#presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}" aria-pressed="${i === 1}">${p.name}</button>`).join('');
+$('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) applyPreset(+b.dataset.i); });
+$('#adds').innerHTML = Object.entries(TYPES).map(([k, t]) => `<button data-t="${k}"><span class="dot" style="background:${t.color}"></span>${t.name}</button>`).join('');
+$('#adds').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const n = lights.length;
+  addLight(b.dataset.t, .3 + (n * .17) % .45, TYPES[b.dataset.t].dir ? .95 : .35 + (n * .11) % .3);
+});
+
+function slider(label, key, L, min, max, step){
+  return `<label class="sl">${label}<input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${L[key]}"><output>${(+L[key]).toFixed(2)}</output></label>`;
+}
+function build(){
+  $('#list').innerHTML = lights.length ? lights.map(L => `
+    <div class="card${L.id === sel ? ' sel' : ''}" data-id="${L.id}">
+      <header><input type="color" data-k="color" value="${L.color}" aria-label="Colour">${TYPES[L.type].name}<button data-x>Remove</button></header>
+      ${slider('Brightness', 'I', L, 0, L.dir ? 6 : 30, .1)}
+      ${L.dir ? '' : slider('Reach', 'reach', L, 1, 25, .1) + slider('Off surface', 'lift', L, 0, 1.5, .01)}
+    </div>`).join('') : '<p class="empty">No lamps. Add one above, or pick a setup.</p>';
+  $('#handles').innerHTML = lights.map(L => `<div class="h${L.id === sel ? ' sel' : ''}${L.dir ? ' dir' : ''}" data-id="${L.id}" style="background:${L.color}" role="button" aria-label="${TYPES[L.type].name}"><span>${TYPES[L.type].name}</span></div>`).join('');
+}
+const byId = id => lights.find(L => L.id === +id);
+$('#list').addEventListener('input', e => {
+  const c = e.target.closest('.card'), k = e.target.dataset.k; if (!c || !k) return;
+  const L = byId(c.dataset.id);
+  L[k] = k === 'color' ? e.target.value : +e.target.value;
+  if (e.target.nextElementSibling) e.target.nextElementSibling.textContent = (+e.target.value).toFixed(2);
+  if (k === 'lift') resolve(L);
+  if (k === 'color') { const h = $(`.h[data-id="${L.id}"]`); if (h) h.style.background = L.color; }
+});
+$('#list').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  if (e.target.closest('[data-x]')) { lights = lights.filter(L => L.id !== +c.dataset.id); if (sel === +c.dataset.id) sel = lights[0]?.id ?? null; build(); return; }
+  if (sel !== +c.dataset.id) { sel = +c.dataset.id; markSel(); }
+});
+function markSel(){
+  document.querySelectorAll('.card,.h').forEach(x => x.classList.toggle('sel', +x.dataset.id === sel));
+}
+
+function uvFrom(e){ const r = wrap.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))]; }
+let drag = null;
+wrap.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.h');
+  if (mode === 1) { drag = 'split'; split = uvFrom(e)[0]; wrap.setPointerCapture(e.pointerId); return; }
+  if (mode >= 2 && mode !== 6) return;
+  if (h) { sel = +h.dataset.id; markSel(); drag = byId(sel); }
+  else if (sel) { drag = byId(sel); [drag.u, drag.v] = uvFrom(e); resolve(drag); }
+  if (drag) { wrap.setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+wrap.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (drag === 'split') { split = uvFrom(e)[0]; return; }
+  [drag.u, drag.v] = uvFrom(e); resolve(drag);
+});
+const end = () => { drag = null; };
+wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+
+function set(id, v){ const el = $('#' + id); el.value = v; el.nextElementSibling.textContent = (+v).toFixed(2); }
+const G = id => +$('#' + id).value;
+document.querySelectorAll('.panel .sl input').forEach(el => {
+  el.addEventListener('input', () => el.nextElementSibling.textContent = (+el.value).toFixed(2));
+});
+set('tod', 13.5); set('orig', .07); set('fill', .05); set('exp', 1.1); set('haze', 1); set('delight', .45); set('bump', 1);
+$('#inv').addEventListener('change', () => needResolve = true);
+/* Time of day drives every Sun lamp: where it sits in the sky, its colour and strength. */
+function sunUV(h){ const k = (h - 5.5) / 15, el = Math.sin(Math.PI * k); return [.08 + .84 * k, .55 + .43 * el]; }
+function sunFollow(){
+  const h = G('tod'), el = Math.max(0, Math.sin(Math.PI * (h - 5.5) / 15));
+  const warm = 1 - el, mix = (a, b) => Math.round(a + (b - a) * warm).toString(16).padStart(2, '0');
+  for (const L of lights) if (L.type === 'sun') {
+    [L.u, L.v] = sunUV(h); L.color = '#' + mix(255, 255) + mix(244, 150) + mix(225, 70);
+    L.I = .4 + 3.2 * el; resolve(L);
+    const c = $(`.card[data-id="${L.id}"]`);
+    if (c) { c.querySelector('[data-k=color]').value = L.color; const r = c.querySelector('[data-k=I]'); r.value = L.I; r.nextElementSibling.textContent = L.I.toFixed(2); }
+    const hd = $(`.h[data-id="${L.id}"]`); if (hd) hd.style.background = L.color;
+  }
+}
+$('#tod').addEventListener('input', () => { sunFollow(); const h = G('tod'); $('#tod').nextElementSibling.textContent = `${Math.floor(h)}:${String(Math.round(h % 1 * 60) % 60).padStart(2, '0')}`; });
+
+/* ---------- sizing ---------- */
+const cam = {asp:16/9, tan:Math.tan(25 * Math.PI / 180)};
+function fit(){
+  const r = wrap.getBoundingClientRect(); if (!r.width) return;
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const cap = S.kind === 'demo' ? 1000 : 1400;
+  let w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  const k = Math.min(1, cap / w); w = Math.round(w * k); h = Math.round(h * k);
+  cam.asp = w / h; cam.tan = Math.tan((S.kind === 'demo' ? 25 : 28) * Math.PI / 180);
+  if (w !== W || h !== H) { W = cv.width = w; H = cv.height = h; alloc(w, h); needResolve = true; }
+}
+const ro = new ResizeObserver(fit); ro.observe(wrap);
+
+/* ---------- lamp animation ---------- */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const h1 = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const noise = x => { const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f); return h1(i) * (1 - s) + h1(i + 1) * s; };
+let skyFlash = 0;
+function animate(L, t){
+  let f = 1, j = [0,0,0], tint = 1;
+  if (L.type === 'candle') { f = .85 + .12 * Math.sin(t * 9.1 + L.ph) + .18 * noise(t * 7 + L.ph); j = [.008 * Math.sin(t * 5 + L.ph), .01 * noise(t * 9 + L.ph), 0]; }
+  if (L.type === 'fire') { f = .6 + .5 * noise(t * 6 + L.ph) + .25 * noise(t * 17 + L.ph); tint = .75 + .25 * f; j = [.05 * (noise(t * 4 + L.ph) - .5), .08 * (noise(t * 5 + 9 + L.ph) - .5), .05 * (noise(t * 3 + 4 + L.ph) - .5)]; }
+  if (L.type === 'neon') {
+    if (t > L.drop && Math.random() < .004) L.drop = t + .2 + Math.random() * .5;
+    f = t < L.drop ? (Math.sin(t * 55 + L.ph) > .2 ? 1 : .04) : 1 + .03 * Math.sin(t * 110);
+  }
+  if (L.type === 'lightning') {
+    if (t >= L.next) { L.strike = t; L.pat = [0, .1 + Math.random() * .1, .3 + Math.random() * .25].slice(0, 2 + (Math.random() < .6)); L.next = t + 3 + Math.random() * 5; }
+    let env = 0; const dk = reduce ? 4 : 13;
+    for (const [k, p] of L.pat.entries()) { const dt = t - L.strike - p; if (dt > 0) env += Math.exp(-dt * dk) * (k ? .7 : 1); }
+    f = env * (reduce ? .4 : 1);
+    skyFlash += f * .25 * L.I / 5;
+  }
+  const c = hex(L.color);
+  if (L.type === 'fire') { c[1] *= tint; c[2] *= tint * tint; }
+  return {f, j, c};
+}
+
+/* ---------- frame ---------- */
+const LP = new Float32Array(36), LC = new Float32Array(36), LR = new Float32Array(12), LT = new Float32Array(12), LS = new Float32Array(12);
+function bindTex(prog, name, unit, t){ gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(name), unit); }
+function frame(ms){
+  const t = ms / 1000;
+  if (W && gb) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gb.fbo); gl.viewport(0, 0, W, H);
+    let drew = false;
+    if (S.kind === 'demo') {
+      gl.useProgram(P.demo.p);
+      gl.uniform1f(P.demo.u('uT'), t); gl.uniform1f(P.demo.u('uAsp'), cam.asp); gl.uniform1f(P.demo.u('uTan'), cam.tan);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); drew = true;
+    } else if (ready(S.el)) {
+      upload(S.tex, S.el);
+      const hasDep = ready(S.depEl);
+      if (hasDep) {
+        if (S.el.tagName === 'VIDEO' && S.depEl.tagName === 'VIDEO' && Math.abs(S.depEl.currentTime - S.el.currentTime) > .15) S.depEl.currentTime = S.el.currentTime;
+        upload(S.dep, S.depEl);
+      }
+      const p = P.est; gl.useProgram(p.p);
+      bindTex(p, 'uSrc', 0, S.tex); bindTex(p, 'uDep', 1, S.dep);
+      gl.uniform1f(p.u('uHasDep'), hasDep ? 1 : 0); gl.uniform1f(p.u('uInv'), $('#inv').checked ? 1 : 0);
+      gl.uniform1f(p.u('uDelight'), G('delight')); gl.uniform1f(p.u('uBump'), G('bump'));
+      gl.uniform2f(p.u('uTex'), 1 / W, 1 / H); gl.uniform1f(p.u('uAsp'), cam.asp); gl.uniform1f(p.u('uTan'), cam.tan);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); drew = true;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (drew && needResolve) {
+      needResolve = false;
+      if (pendingPreset) { const p = pendingPreset; pendingPreset = null; placePreset(p); }
+      else lights.forEach(resolve);
+    }
+
+    skyFlash = 0;
+    lights.forEach((L, i) => {
+      const a = animate(L, t);
+      for (let k = 0; k < 3; k++) { LP[i * 3 + k] = L.pos[k] + a.j[k]; LC[i * 3 + k] = a.c[k] * L.I * a.f; }
+      LR[i] = L.reach || 1; LT[i] = L.dir ? 1 : 0; LS[i] = TYPES[L.type].stretch || 1;
+    });
+    const p = P.lit; gl.useProgram(p.p); gl.viewport(0, 0, W, H);
+    gb.tex.forEach((x, i) => bindTex(p, ['uA','uN','uD','uS'][i], i, x));
+    gl.uniform1f(p.u('uAsp'), cam.asp); gl.uniform1f(p.u('uTan'), cam.tan);
+    gl.uniform1i(p.u('uNL'), lights.length); gl.uniform1i(p.u('uMode'), mode);
+    gl.uniform3fv(p.u('uLP'), LP); gl.uniform3fv(p.u('uLC'), LC);
+    gl.uniform1fv(p.u('uLR'), LR); gl.uniform1fv(p.u('uLT'), LT); gl.uniform1fv(p.u('uLS'), LS);
+    gl.uniform1f(p.u('uOrig'), G('orig')); gl.uniform1f(p.u('uExp'), G('exp')); gl.uniform1f(p.u('uHaze'), G('haze'));
+    gl.uniform1f(p.u('uShadow'), $('#shadows').checked ? 1 : 0); gl.uniform1f(p.u('uSplit'), split);
+    const fl = G('fill'); gl.uniform3f(p.u('uAmb'), fl * .55, fl * .62, fl * .85);
+    gl.uniform3f(p.u('uSkyFlash'), skyFlash * .7, skyFlash * .8, skyFlash);
+    gl.uniform2f(p.u('uPx'), 1 / W, 1 / H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (!$('#handles').hidden) for (const L of lights) {
+      const el = $(`.h[data-id="${L.id}"]`); if (!el) continue;
+      let u = L.u, v = L.v;
+      if (!L.dir && L.pos[2] > .5) { u = L.pos[0] / (L.pos[2] * cam.asp * cam.tan) * .5 + .5; v = L.pos[1] / (L.pos[2] * cam.tan) * .5 + .5; }
+      el.style.left = (Math.min(.98, Math.max(.02, u)) * 100) + '%';
+      el.style.top = ((1 - Math.min(.97, Math.max(.03, v))) * 100) + '%';
+    }
+  }
+  requestAnimationFrame(frame);
+}
+setSource(); applyPreset(1); tags();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
